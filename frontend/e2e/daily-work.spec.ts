@@ -162,9 +162,11 @@ test('analytics shows what sold, what earned and the months', async ({ page, req
 
   // A hidden card stays hidden on the next visit, until the layout is reset.
   await page.getByRole('button', { name: 'Customize' }).click()
+  // Listen before clicking: the save may answer before a later listener starts.
+  const saved = page.waitForResponse((r) => r.url().includes('/api/v1/layouts/analytics') && r.request().method() === 'PUT')
   await page.getByRole('group', { name: 'Slow-moving stock' }).getByRole('button', { name: 'Hide' }).click()
   await expect(page.getByRole('region', { name: 'Slow-moving stock' })).toHaveCount(0)
-  await page.waitForResponse((r) => r.url().includes('/api/v1/layouts/analytics') && r.request().method() === 'PUT')
+  await saved
   await page.reload()
   await expect(page.getByRole('region', { name: 'Sales by' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Slow-moving stock' })).toHaveCount(0)

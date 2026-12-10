@@ -37,6 +37,7 @@ class SecurityConfig {
                         .requestMatchers("/actuator/health/**", "/api/v1/system/info").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/api/v1/users/**", "/api/v1/audit/**").hasRole(Role.OWNER.name())
+                        .requestMatchers("/api/v1/layouts/**").hasAnyRole(Role.OWNER.name(), Role.VIEWER.name())
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole(Role.OWNER.name(), Role.VIEWER.name())
                         .anyRequest().hasRole(Role.OWNER.name()))
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt

@@ -7,6 +7,8 @@ package com.nexus.core.settings;
  * @param lowStockLimit       a product with this many pieces or fewer counts as low on stock
  * @param paymentReminderDays money owed for longer than this counts as overdue
  * @param slowStockDays       goods in stock for longer than this count as slow-moving
+ * @param warrantyAlertDays   a warranty ending within this many days raises an alert
  */
-public record BusinessSettings(String currency, int lowStockLimit, int paymentReminderDays, int slowStockDays) {
+public record BusinessSettings(String currency, int lowStockLimit, int paymentReminderDays, int slowStockDays,
+                               int warrantyAlertDays) {
 }

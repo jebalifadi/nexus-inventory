@@ -108,7 +108,7 @@ function BusinessSection() {
   const { preferences, setPreferences, t } = useI18n()
   const isOwner = useIsOwner()
   const [currencies, setCurrencies] = useState<string[]>([])
-  const [form, setForm] = useState<{ currency: string; lowStockLimit: string; paymentReminderDays: string; slowStockDays: string } | null>(null)
+  const [form, setForm] = useState<{ currency: string; lowStockLimit: string; paymentReminderDays: string; slowStockDays: string; warrantyAlertDays: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -122,6 +122,7 @@ function BusinessSection() {
           lowStockLimit: String(settings.lowStockLimit),
           paymentReminderDays: String(settings.paymentReminderDays),
           slowStockDays: String(settings.slowStockDays),
+          warrantyAlertDays: String(settings.warrantyAlertDays),
         })
       })
       .catch((e: Error) => setError(e.message))
@@ -145,6 +146,7 @@ function BusinessSection() {
         lowStockLimit: Number(form.lowStockLimit),
         paymentReminderDays: Number(form.paymentReminderDays),
         slowStockDays: Number(form.slowStockDays),
+        warrantyAlertDays: Number(form.warrantyAlertDays),
       })
       setPreferences({ currency: result.currency ?? '' })
       setSaved(true)
@@ -209,6 +211,19 @@ function BusinessSection() {
               disabled={!isOwner}
               value={form.slowStockDays}
               onChange={(e) => change({ slowStockDays: e.target.value })}
+            />
+          </label>
+          <label className="setting">
+            <span className="label">{t('set.warrantyAlert')}</span>
+            <span className="muted small">{t('set.warrantyAlertHint')}</span>
+            <input
+              type="number"
+              min={1}
+              step={1}
+              required
+              disabled={!isOwner}
+              value={form.warrantyAlertDays}
+              onChange={(e) => change({ warrantyAlertDays: e.target.value })}
             />
           </label>
           {isOwner ? (

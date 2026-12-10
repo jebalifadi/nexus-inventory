@@ -12,6 +12,7 @@ import { SettingsPage } from './pages/SettingsPage'
 import { AuthProvider, RequireAuth, RequireOwner } from './auth'
 import { BusinessSettingsSync } from './components/BusinessSettingsSync'
 import { AddStockPage } from './pages/AddStockPage'
+import { AlertsPage } from './pages/AlertsPage'
 import { AnalyticsPage } from './pages/AnalyticsPage'
 import { CapitalPage } from './pages/CapitalPage'
 import { CatalogPage } from './pages/CatalogPage'
@@ -100,6 +101,14 @@ export default function App() {
               element={
                 <RequireAuth>
                   <CapitalPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/alerts"
+              element={
+                <RequireAuth>
+                  <AlertsPage />
                 </RequireAuth>
               }
             />

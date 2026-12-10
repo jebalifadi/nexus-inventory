@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useAlertCount } from '../alertCount'
 import { useAuth, useIsOwner } from '../auth'
 import { Logo } from './Logo'
-import { useT } from '../i18n/context'
+import { useT, useI18n } from '../i18n/context'
 import type { MessageKey } from '../i18n/en'
 
 type Group = { title: MessageKey | null; links: { to: string; label: MessageKey }[] }
 
 const GROUPS: Group[] = [
-  { title: null, links: [{ to: '/dashboard', label: 'nav.dashboard' }, { to: '/analytics', label: 'nav.analytics' }] },
+  { title: null, links: [{ to: '/dashboard', label: 'nav.dashboard' }, { to: '/analytics', label: 'nav.analytics' }, { to: '/alerts', label: 'nav.alerts' }] },
   {
     title: 'nav.stock',
     links: [
@@ -67,6 +68,7 @@ const navClass = ({ isActive }: { isActive: boolean }) => `nav-link${isActive ? 
 export function Layout({ children }: { children: ReactNode }) {
   const { session, logout } = useAuth()
   const isOwner = useIsOwner()
+  const alertCount = useAlertCount(useI18n().preferences.currency || 'EUR')
   const t = useT()
   const navigate = useNavigate()
   const location = useLocation()
@@ -139,6 +141,7 @@ export function Layout({ children }: { children: ReactNode }) {
             const links = group.links.map((link) => (
               <NavLink key={link.to} to={link.to} className={navClass}>
                 {t(link.label)}
+                {link.to === '/alerts' && alertCount > 0 && <span className="badge nav-count">{alertCount}</span>}
               </NavLink>
             ))
             if (!group.title) {

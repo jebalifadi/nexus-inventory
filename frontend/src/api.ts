@@ -192,7 +192,7 @@ export async function fetchVersion(): Promise<string> {
 }
 
 /** The owner's choices for the whole business. `currency` is null until one has been chosen. */
-export type BusinessSettings = { currency: string | null; lowStockLimit: number; paymentReminderDays: number; slowStockDays: number }
+export type BusinessSettings = { currency: string | null; lowStockLimit: number; paymentReminderDays: number; slowStockDays: number; warrantyAlertDays: number }
 
 export function fetchBusinessSettings(): Promise<BusinessSettings> {
   return request<BusinessSettings>('/api/v1/settings')
@@ -832,40 +832,132 @@ function rangeQuery(range: DateRange, currency: string): URLSearchParams {
   return params
 }
 
-export type TrendMonth = { month: string; revenue: Money; profit: Money; salesCount: number; unknownProfitCount: number }
-export type MonthlyTrend = { currency: string; months: TrendMonth[]; missingRates: MissingRate[] }
+export type TrendGrouping = 'DAY' | 'WEEK' | 'MONTH'
+export type TrendBucket = {
+  /** First day of the day, week or month. */
+  start: string
+  revenue: Money
+  /** Sales minus the cost of the goods. */
+  grossProfit: Money
+  /** After all expenses: the dashboard's profit. */
+  netProfit: Money
+  expenses: Money
+  marginPercent: number | null
+  salesCount: number
+  unknownProfitCount: number
+}
+export type Trend = { currency: string; groupBy: TrendGrouping; buckets: TrendBucket[]; missingRates: MissingRate[] }
 
-export function fetchTrend(range: DateRange, currency: string): Promise<MonthlyTrend> {
-  return request<MonthlyTrend>(`/api/v1/reports/trend?${rangeQuery(range, currency)}`)
+export function fetchTrend(range: DateRange, groupBy: TrendGrouping, currency: string): Promise<Trend> {
+  const params = rangeQuery(range, currency)
+  params.set('groupBy', groupBy)
+  return request<Trend>(`/api/v1/reports/trend?${params}`)
 }
 
-export type ProductSales = {
-  productId: number
-  sku: string | null
-  name: string | null
-  categoryName: string | null
-  quantity: number
+export type AnalyticsKpis = {
   revenue: Money
+  grossProfit: Money
+  netProfit: Money
+  marginPercent: number | null
+  itemsSold: number
+  /** From arriving in stock to being sold, per piece. */
+  averageDaysToSell: number | null
+  unknownProfitCount: number
+}
+export type Dimension = 'PRODUCT' | 'CATEGORY' | 'LOCATION' | 'CUSTOMER' | 'SUPPLIER'
+export const DIMENSIONS: Dimension[] = ['PRODUCT', 'CATEGORY', 'LOCATION', 'CUSTOMER', 'SUPPLIER']
+export type BreakdownRow = {
+  /** Identifies the row when asking for its sales; "none" for walk-ins and the like. */
+  key: string
+  name: string | null
+  sku: string | null
+  sold: number
+  revenue: Money
+  cost: Money
   profit: Money
-  /** Some of its sales are left out of the profit for lack of an exchange rate. */
+  marginPercent: number | null
+  /** Some of its sales are left out of cost and profit for lack of an exchange rate. */
   unknownProfit: boolean
 }
-export type CategorySales = { categoryName: string | null; quantity: number; revenue: Money; profit: Money; unknownProfit: boolean }
-export type SalesAnalytics = { currency: string; products: ProductSales[]; categories: CategorySales[]; missingRates: MissingRate[] }
-
-export function fetchSalesAnalytics(range: DateRange, currency: string): Promise<SalesAnalytics> {
-  return request<SalesAnalytics>(`/api/v1/reports/sales-analytics?${rangeQuery(range, currency)}`)
-}
-
-export type SlowStock = {
+export type SupplierQuality = { key: string; name: string | null; sold: number; returned: number; warrantyClaims: number; ratePercent: number | null }
+export type LocationStock = { locationId: number; name: string; pieces: number; value: Money }
+export type SlowStockRow = { productId: number; sku: string | null; name: string | null; quantity: number; oldest: string; daysInStock: number; value: Money }
+export type AnalyticsReport = {
   currency: string
-  days: number
-  products: { productId: number; sku: string | null; name: string | null; quantity: number; oldest: string; daysInStock: number; value: Money }[]
+  kpis: AnalyticsKpis
+  /** The same figures for the period compared with; null when not comparing. */
+  previous: AnalyticsKpis | null
+  breakdowns: Partial<Record<Dimension, BreakdownRow[]>>
+  supplierQuality: SupplierQuality[]
+  stockByLocation: LocationStock[]
+  slowStock: { days: number; products: SlowStockRow[] }
   missingRates: MissingRate[]
 }
 
-export function fetchSlowStock(currency: string): Promise<SlowStock> {
-  return request<SlowStock>(`/api/v1/reports/slow-stock?${new URLSearchParams({ currency })}`)
+export function fetchAnalytics(range: DateRange, compare: DateRange | null, currency: string): Promise<AnalyticsReport> {
+  const params = rangeQuery(range, currency)
+  if (compare?.from) params.set('compareFrom', compare.from)
+  if (compare?.to) params.set('compareTo', compare.to)
+  return request<AnalyticsReport>(`/api/v1/reports/analytics?${params}`)
+}
+
+/** One sale line behind a breakdown row; cost and profit are null when a rate is missing. */
+export type SaleEntry = {
+  saleId: string
+  date: string
+  customerName: string | null
+  productName: string | null
+  sku: string | null
+  quantity: number
+  revenue: Money
+  cost: Money | null
+  profit: Money | null
+}
+
+export function fetchAnalyticsSales(dimension: Dimension, key: string, range: DateRange, currency: string): Promise<SaleEntry[]> {
+  const params = rangeQuery(range, currency)
+  params.set('dimension', dimension)
+  params.set('key', key)
+  return request<SaleEntry[]>(`/api/v1/reports/analytics/sales?${params}`)
+}
+
+// --- Page layouts: each person's arrangement of a page's cards ---
+
+export type CardSize = 'SMALL' | 'WIDE'
+export type LayoutCard = { id: string; visible: boolean; size: CardSize }
+/** source: OWN, OWNER (the owner's, until this person makes their own) or DEFAULT (cards empty). */
+export type PageLayout = { source: 'OWN' | 'OWNER' | 'DEFAULT'; cards: LayoutCard[] }
+
+export function fetchLayout(page: string): Promise<PageLayout> {
+  return request<PageLayout>(`/api/v1/layouts/${encodeURIComponent(page)}`)
+}
+
+export function saveLayout(page: string, cards: LayoutCard[]): Promise<PageLayout> {
+  return request<PageLayout>(`/api/v1/layouts/${encodeURIComponent(page)}`, { method: 'PUT', body: JSON.stringify({ cards }) })
+}
+
+export function resetLayout(page: string): Promise<void> {
+  return request<void>(`/api/v1/layouts/${encodeURIComponent(page)}`, { method: 'DELETE' })
+}
+
+export type AlertBalance = { reference: string; counterparty: string | null; date: string; daysOpen: number; balance: Money; converted: Money | null }
+
+/** What needs attention today, using the limits from the business settings. */
+export type Alerts = {
+  currency: string
+  lowStockLimit: number
+  paymentReminderDays: number
+  warrantyAlertDays: number
+  total: number
+  lowStock: { productId: number; sku: string; name: string | null; inStock: number; onTheWay: number }[]
+  overdueToYou: AlertBalance[]
+  overdueYouOwe: AlertBalance[]
+  warrantiesEnding: { saleId: string; customerName: string | null; productId: number; sku: string | null; name: string | null; unitId: string | null; endDate: string; daysLeft: number }[]
+  missingRates: MissingRate[]
+}
+
+export function fetchAlerts(currency: string): Promise<Alerts> {
+  return request<Alerts>(`/api/v1/alerts?${new URLSearchParams({ currency })}`)
 }
 
 export function fetchReportPosition(currency: string): Promise<ReportPosition> {

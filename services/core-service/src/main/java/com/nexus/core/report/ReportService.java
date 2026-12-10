@@ -11,7 +11,9 @@ import com.nexus.core.purchase.PurchaseService;
 import com.nexus.core.report.ReportPosition.OpenBalances;
 import com.nexus.core.report.ReportPosition.Row;
 import com.nexus.core.sale.Sale;
+import com.nexus.core.sale.SaleLine;
 import com.nexus.core.sale.SaleService;
+import com.nexus.core.shared.BusinessRuleException;
 import com.nexus.core.settings.BusinessSettingsService;
 import com.nexus.core.shipment.Shipment;
 import com.nexus.core.shipment.ShipmentService;
@@ -20,8 +22,8 @@ import com.nexus.core.writeoff.WriteOff;
 import com.nexus.core.writeoff.WriteOffService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -43,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReportService {
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    private static final int MAX_BUCKETS = 400;
 
     private final PurchaseService purchases;
     private final ShipmentService shipments;
@@ -82,25 +85,50 @@ public class ReportService {
         return figures(loadActivity(), period, converter);
     }
 
-    /** Month by month, using the same figures as {@link #summarize}. Without a start, from the first activity. */
+    /** Over time, using the same figures as {@link #summarize}. Starts at the first period with a sale. */
     @Transactional(readOnly = true)
-    public MonthlyTrend trend(LocalDate from, LocalDate to, String currency) {
+    public Trend trend(LocalDate from, LocalDate to, Trend.Grouping groupBy, String currency) {
         new ReportPeriod(from, to);
         ReportConverter converter = new ReportConverter(rates, currency);
         Activity activity = loadActivity();
         LocalDate start = from != null ? from : activity.firstDay().orElse(null);
         LocalDate end = to != null ? to : LocalDate.now();
-        List<MonthlyTrend.Month> months = new ArrayList<>();
+        List<Trend.Bucket> buckets = new ArrayList<>();
         if (start != null && !start.isAfter(end)) {
-            for (YearMonth month = YearMonth.from(start); !month.isAfter(YearMonth.from(end)); month = month.plusMonths(1)) {
-                LocalDate first = month.atDay(1).isBefore(start) ? start : month.atDay(1);
-                LocalDate last = month.atEndOfMonth().isAfter(end) ? end : month.atEndOfMonth();
-                ReportSummary f = figures(activity, new ReportPeriod(first, last), converter);
-                months.add(new MonthlyTrend.Month(month.toString(), f.revenue(), f.profit(), f.salesCount(),
-                        f.unknownProfitCount()));
+            // Count every period in the range, shown or not, before any figures are worked out.
+            int periods = 0;
+            for (LocalDate bucket = bucketStart(start, groupBy); !bucket.isAfter(end); bucket = next(bucket, groupBy)) {
+                if (++periods > MAX_BUCKETS) {
+                    throw new BusinessRuleException("That is too long a period to show by " + groupBy.name().toLowerCase());
+                }
+            }
+            for (LocalDate bucket = bucketStart(start, groupBy); !bucket.isAfter(end); bucket = next(bucket, groupBy)) {
+                LocalDate first = bucket.isBefore(start) ? start : bucket;
+                LocalDate lastDay = next(bucket, groupBy).minusDays(1);
+                ReportSummary f = figures(activity, new ReportPeriod(first, lastDay.isAfter(end) ? end : lastDay), converter);
+                if (!buckets.isEmpty() || f.salesCount() > 0) { // nothing before the first sale
+                    buckets.add(new Trend.Bucket(bucket, f.revenue(), f.grossProfit(), f.profit(), f.expenses(),
+                            marginPercent(f.grossProfit(), f.revenue()), f.salesCount(), f.unknownProfitCount()));
+                }
             }
         }
-        return new MonthlyTrend(converter.target(), months, converter.missing());
+        return new Trend(converter.target(), groupBy, buckets, converter.missing());
+    }
+
+    private static LocalDate bucketStart(LocalDate day, Trend.Grouping groupBy) {
+        return switch (groupBy) {
+            case DAY -> day;
+            case WEEK -> day.with(DayOfWeek.MONDAY);
+            case MONTH -> day.withDayOfMonth(1);
+        };
+    }
+
+    private static LocalDate next(LocalDate bucket, Trend.Grouping groupBy) {
+        return switch (groupBy) {
+            case DAY -> bucket.plusDays(1);
+            case WEEK -> bucket.plusWeeks(1);
+            case MONTH -> bucket.plusMonths(1);
+        };
     }
 
     private Activity loadActivity() {
@@ -125,6 +153,14 @@ public class ReportService {
             losses = losses.plus(converter.total(writeOff.cost(), part -> part, part -> writeOff.date()));
         }
 
+        Money grossProfit = converter.zero();
+        for (Sale sale : salesInPeriod) {
+            for (SaleLine line : sale.lines()) {
+                if (line.profit() != null) {
+                    grossProfit = grossProfit.plus(converter.convertOrZero(line.profit(), sale.saleDate()));
+                }
+            }
+        }
         Money salesProfit = converter.zero();
         int unknownProfit = 0;
         for (Sale sale : salesInPeriod) {
@@ -144,7 +180,7 @@ public class ReportService {
         Money profit = salesProfit.minus(generalCosts).minus(losses);
 
         return new ReportSummary(converter.target(), hasActivity, boughtFor, shipping, boughtFor.plus(shipping), revenue,
-                spent, losses, spent.plus(losses), profit, marginPercent(profit, revenue), salesInPeriod.size(),
+                spent, losses, spent.plus(losses), grossProfit, profit, marginPercent(profit, revenue), salesInPeriod.size(),
                 unknownProfit, converter.missing());
     }
 

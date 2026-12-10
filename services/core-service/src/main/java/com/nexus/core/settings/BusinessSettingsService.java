@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class BusinessSettingsService {
 
-    private static final BusinessSettings DEFAULTS = new BusinessSettings(null, 5, 30, 90);
+    private static final BusinessSettings DEFAULTS = new BusinessSettings(null, 5, 30, 90, 14);
     private static final int MAX_LOW_STOCK_LIMIT = 100_000;
     private static final int MAX_REMINDER_DAYS = 3_650;
 
@@ -25,7 +25,7 @@ public class BusinessSettingsService {
 
     @Transactional
     public BusinessSettings update(String currency, Integer lowStockLimit, Integer paymentReminderDays,
-                                   Integer slowStockDays) {
+                                   Integer slowStockDays, Integer warrantyAlertDays) {
         if (currency == null || currency.isBlank()) {
             throw new BusinessRuleException("Choose a currency");
         }
@@ -38,9 +38,12 @@ public class BusinessSettingsService {
         if (slowStockDays == null || slowStockDays < 1 || slowStockDays > MAX_REMINDER_DAYS) {
             throw new BusinessRuleException("Slow-moving stock must be between 1 and " + MAX_REMINDER_DAYS + " days");
         }
+        if (warrantyAlertDays == null || warrantyAlertDays < 1 || warrantyAlertDays > MAX_REMINDER_DAYS) {
+            throw new BusinessRuleException("Warranty alert must be between 1 and " + MAX_REMINDER_DAYS + " days");
+        }
         // An unknown currency is refused by the database, which lists the currencies Nexus supports.
         BusinessSettings settings = new BusinessSettings(currency.strip().toUpperCase(), lowStockLimit,
-                paymentReminderDays, slowStockDays);
+                paymentReminderDays, slowStockDays, warrantyAlertDays);
         repository.save(settings);
         return settings;
     }

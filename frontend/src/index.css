@@ -317,6 +317,21 @@ button.danger-text { color: var(--danger); }
 }
 .dialog:not([open]) { display: none; }
 .dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+.dialog.wide { width: min(880px, calc(100vw - 2rem)); }
+
+/* Analytics: cards each person can show, hide, order and size */
+.ana-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.ana-grid > .wide { grid-column: 1 / -1; }
+@media (max-width: 860px) { .ana-grid { grid-template-columns: minmax(0, 1fr); } }
+.ana-grid > .editing { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.card-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.card-tools button { min-height: 32px; font-size: 13px; padding: 0 0.6rem; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 12px; }
+.kpi { border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+.kpi .value { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.edit-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: var(--accent-soft); color: var(--accent-hover); border-radius: var(--radius); padding: 12px 16px; font-size: 14px; }
+.row-button { background: none; border: none; padding: 0; min-height: 0; color: var(--text); font: inherit; font-weight: 500; text-align: start; cursor: pointer; }
+.row-button:hover:not(:disabled) { background: none; border: none; color: var(--accent); text-decoration: underline; }
 
 /* Professional layout: cards with tables, badges, chips, product page */
 .table-card { padding: 0; overflow: hidden; }
@@ -521,6 +536,7 @@ input.check { width: 18px; height: 18px; accent-color: var(--accent); }
 .trend-legend { display: flex; gap: 1rem; font-size: 0.8125rem; color: var(--muted-strong); }
 .trend-legend span, .trend-tip-row { display: inline-flex; align-items: center; gap: 0.4rem; }
 .trend-legend i, .trend-tip-row i { width: 14px; height: 2px; border-radius: 1px; }
+.trend-legend i.dashed { background: none !important; height: 0; border-top: 2px dashed currentColor; }
 .trend-plot { position: relative; height: 280px; min-width: 0; border-radius: 8px; }
 .trend-plot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .trend-plot svg { display: block; }

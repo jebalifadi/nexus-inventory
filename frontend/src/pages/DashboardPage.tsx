@@ -6,6 +6,7 @@ import { useAlertCount } from '../alertCount'
 import { Layout } from '../components/Layout'
 import { useI18n, useT } from '../i18n/context'
 import { PeriodPicker } from '../components/PeriodPicker'
+import { Delta } from '../components/Delta'
 import { defaultPeriod, presetRange, previousRange, todayIso, type Period, type Range } from '../period'
 
 type Data = {
@@ -243,30 +244,6 @@ export function DashboardPage() {
         </>
       )}
     </Layout>
-  )
-}
-
-type DeltaProps = { now: api.Money; before: api.Money; tone: 'up-good' | 'up-bad' | 'neutral' }
-
-/** "▲ 12% vs previous period", green when the change is good for the business, red when bad. */
-function Delta({ now, before: previous, tone }: DeltaProps) {
-  const t = useT()
-  const before = Number(previous.amount)
-  const change = Number(now.amount) - before
-  const percent = before !== 0 ? Math.round((change / Math.abs(before)) * 1000) / 10 : null
-  const mood = change === 0 || tone === 'neutral' ? 'neutral' : (change > 0) === (tone === 'up-good') ? 'good' : 'bad'
-  const arrow = change > 0 ? '▲' : change < 0 ? '▼' : '='
-  const amount = percent !== null ? `${Math.abs(percent)}%` : change === 0 ? '0%' : t('dash.newVsPrev')
-  return (
-    <span className={`delta ${mood}`} title={t('dash.prevWas', { value: formatMoney(previous) })}>
-      <span aria-hidden="true">{arrow}</span>
-      <span>
-        {change < 0 ? '−' : change > 0 ? '+' : ''}
-        {amount}
-      </span>
-      <span className="muted">{t('dash.vsPrev')}</span>
-      <span className="sr-only">{t('dash.prevWas', { value: formatMoney(previous) })}</span>
-    </span>
   )
 }
 

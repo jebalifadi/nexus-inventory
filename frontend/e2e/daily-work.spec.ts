@@ -138,13 +138,40 @@ test('analytics shows what sold, what earned and the months', async ({ page, req
 
   await signIn(page)
   await page.goto('/analytics')
-  const bestSellers = page.locator('section', { has: page.getByRole('heading', { name: 'Best sellers' }) })
-  await expect(bestSellers.getByRole('row', { name: /SOLD-1/ })).toContainText('4')
-  await expect(bestSellers.getByRole('row', { name: /SOLD-1/ })).toContainText('50.00') // 20 + 30
-  const perCategory = page.locator('section', { has: page.getByRole('heading', { name: 'Profit per category' }) })
-  await expect(perCategory.getByRole('row', { name: /Cables/ })).toContainText('38.00') // 2 × 6 + 2 × 13
+  const sales = page.getByRole('region', { name: 'Sales by' })
+  await expect(sales.getByRole('row', { name: /SOLD-1/ })).toContainText('4')
+  await expect(sales.getByRole('row', { name: /SOLD-1/ })).toContainText('50.00') // 20 + 30
+  await sales.getByRole('button', { name: 'Category', exact: true }).click()
+  await expect(sales.getByRole('row', { name: /Cables/ })).toContainText('38.00') // 2 × 6 + 2 × 13
   await expect(page.getByText('Nothing has been in stock that long.')).toBeVisible()
-  await expect(page.getByRole('img', { name: 'Revenue and profit by month' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Revenue and profit over time' })).toBeVisible()
+
+  // A row opens the sales behind it.
+  await sales.getByRole('button', { name: 'Product', exact: true }).click()
+  await sales.getByRole('button', { name: 'SOLD-1' }).click()
+  const behind = page.getByRole('dialog', { name: 'Sales: SOLD-1' })
+  await expect(behind.getByRole('row')).toHaveCount(3) // the header and the two sales
+  await behind.getByRole('button', { name: 'Close' }).click()
+
+  // Comparing adds the change on the figures.
+  await page.locator('.head-tools button').first().click()
+  await page.getByRole('checkbox', { name: 'Compare with the previous period' }).check()
+  await page.getByRole('button', { name: /^Apply/ }).click()
+  // Margin and days to sell need sales in both periods, and the previous one had none.
+  await expect(page.locator('.kpi .delta')).toHaveCount(4)
+
+  // A hidden card stays hidden on the next visit, until the layout is reset.
+  await page.getByRole('button', { name: 'Customize' }).click()
+  await page.getByRole('group', { name: 'Slow-moving stock' }).getByRole('button', { name: 'Hide' }).click()
+  await expect(page.getByRole('region', { name: 'Slow-moving stock' })).toHaveCount(0)
+  await page.waitForResponse((r) => r.url().includes('/api/v1/layouts/analytics') && r.request().method() === 'PUT')
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Sales by' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Slow-moving stock' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Customize' }).click()
+  await page.getByRole('button', { name: 'Reset to the shared layout' }).click()
+  await expect(page.getByRole('region', { name: 'Slow-moving stock' })).toBeVisible()
+  await page.getByRole('button', { name: 'Done' }).click()
   await page.screenshot({ path: testInfo.outputPath('analytics-light.png'), fullPage: true })
 
   // The readout follows the pointer.

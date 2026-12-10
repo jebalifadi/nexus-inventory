@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { formatMoney, getDisplayLocale } from '../catalog'
 import { useT } from '../i18n/context'
-import type { Money, TrendMonth } from '../api'
+import type { Money, TrendBucket, TrendGrouping } from '../api'
 import { formatMonth } from '../period'
 
 const HEIGHT = 280
@@ -26,10 +26,18 @@ function ticks(values: number[]): number[] {
   return result
 }
 
-type Series = { key: 'revenue' | 'profit'; label: string; color: string }
+type Series = { key: 'revenue' | 'grossProfit' | 'netProfit'; label: string; color: string; dashed?: boolean }
 
-/** Revenue and profit per month: two lines on one money axis, with a value readout on hover or arrow keys. */
-export function TrendChart({ months }: { months: TrendMonth[] }) {
+/** The x-axis label (short) or tooltip title (long) for one bucket. */
+function bucketLabel(start: string, groupBy: TrendGrouping, style: 'short' | 'long'): string {
+  if (groupBy === 'MONTH') return formatMonth(start.slice(0, 7), style)
+  const date = new Date(`${start}T00:00:00`)
+  const options: Intl.DateTimeFormatOptions = style === 'short' ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'long', year: 'numeric' }
+  return date.toLocaleDateString(getDisplayLocale(), options)
+}
+
+/** Revenue, gross and net profit per day, week or month on one money axis, with a value readout on hover or arrow keys. */
+export function TrendChart({ buckets: months, groupBy }: { buckets: TrendBucket[]; groupBy: TrendGrouping }) {
   const t = useT()
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(640)
@@ -45,7 +53,8 @@ export function TrendChart({ months }: { months: TrendMonth[] }) {
 
   const series: Series[] = [
     { key: 'revenue', label: t('dash.revenue'), color: 'var(--series-1)' },
-    { key: 'profit', label: t('dash.profit'), color: 'var(--series-2)' },
+    { key: 'grossProfit', label: t('ana.grossProfit'), color: 'var(--series-2)' },
+    { key: 'netProfit', label: t('ana.netProfit'), color: 'var(--success)', dashed: true },
   ]
   const value = (i: number, key: Series['key']) => Number(months[i][key].amount)
   const scale = ticks(months.flatMap((_, i) => series.map((s) => value(i, s.key))))
@@ -63,10 +72,8 @@ export function TrendChart({ months }: { months: TrendMonth[] }) {
   // Direct labels at the line ends, pushed apart when the lines finish close together.
   const last = months.length - 1
   const ends = series.map((s) => ({ ...s, y: y(value(last, s.key)) })).sort((a, b) => a.y - b.y)
-  if (ends[1].y - ends[0].y < 16) {
-    const middle = (ends[0].y + ends[1].y) / 2
-    ends[0].y = middle - 8
-    ends[1].y = middle + 8
+  for (let i = 1; i < ends.length; i++) {
+    if (ends[i].y - ends[i - 1].y < 16) ends[i].y = ends[i - 1].y + 16
   }
 
   function pick(event: PointerEvent<SVGRectElement>) {
@@ -90,7 +97,7 @@ export function TrendChart({ months }: { months: TrendMonth[] }) {
       <div className="trend-legend">
         {series.map((s) => (
           <span key={s.key}>
-            <i style={{ background: s.color }} aria-hidden="true" />
+            <i className={s.dashed ? 'dashed' : undefined} style={{ background: s.color, color: s.color }} aria-hidden="true" />
             {s.label}
           </span>
         ))}
@@ -121,8 +128,8 @@ export function TrendChart({ months }: { months: TrendMonth[] }) {
           ))}
           {months.map((m, i) =>
             i % everyNth === 0 ? (
-              <text key={m.month} className="trend-tick" x={x(i)} y={HEIGHT - 8} textAnchor="middle">
-                {formatMonth(m.month, 'short')}
+              <text key={m.start} className="trend-tick" x={x(i)} y={HEIGHT - 8} textAnchor="middle">
+                {bucketLabel(m.start, groupBy, 'short')}
               </text>
             ) : null,
           )}
@@ -134,6 +141,7 @@ export function TrendChart({ months }: { months: TrendMonth[] }) {
               <path
                 className="trend-line"
                 stroke={s.color}
+                strokeDasharray={s.dashed ? '6 5' : undefined}
                 d={months.map((_, i) => `${i ? 'L' : 'M'}${x(i)},${y(value(i, s.key))}`).join('')}
               />
               {(months.length <= 12 ? months.map((_, i) => i) : active !== null ? [active] : [last]).map((i) => (
@@ -163,7 +171,7 @@ export function TrendChart({ months }: { months: TrendMonth[] }) {
             className="trend-tip"
             style={tipOnLeft ? { right: width - x(active) + 12 } : { left: x(active) + 12 }}
           >
-            <span className="muted small">{formatMonth(months[active].month)}</span>
+            <span className="muted small">{bucketLabel(months[active].start, groupBy, 'long')}</span>
             {series.map((s) => (
               <span className="trend-tip-row" key={s.key}>
                 <i style={{ background: s.color }} aria-hidden="true" />

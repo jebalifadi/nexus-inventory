@@ -11,7 +11,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/settings")
 class BusinessSettingsController {
 
-    record SettingsChange(String currency, Integer lowStockLimit, Integer paymentReminderDays, Integer slowStockDays) {
+    record SettingsChange(String currency, Integer lowStockLimit, Integer paymentReminderDays, Integer slowStockDays,
+                          Integer warrantyAlertDays) {
     }
 
     private final BusinessSettingsService settings;
@@ -28,6 +29,6 @@ class BusinessSettingsController {
     @PutMapping
     BusinessSettings update(@RequestBody SettingsChange change) {
         return settings.update(change.currency(), change.lowStockLimit(), change.paymentReminderDays(),
-                change.slowStockDays());
+                change.slowStockDays(), change.warrantyAlertDays());
     }
 }

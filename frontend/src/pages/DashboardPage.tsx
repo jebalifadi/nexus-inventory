@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import * as api from '../api'
 import { getDisplayLocale, formatDate, formatMoney, formatSigned } from '../catalog'
+import { useAlertCount } from '../alertCount'
 import { Layout } from '../components/Layout'
 import { useI18n, useT } from '../i18n/context'
 import { PeriodPicker } from '../components/PeriodPicker'
@@ -43,6 +44,7 @@ export function DashboardPage() {
   const t = useT()
   // The currency from Settings: the backend converts every figure into it.
   const currency = useI18n().preferences.currency || 'EUR'
+  const alertCount = useAlertCount(currency)
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [chosen, setChosen] = useState<Period>(defaultPeriod)
@@ -147,6 +149,11 @@ export function DashboardPage() {
 
       {data && figures?.hasActivity && (
         <>
+          {alertCount > 0 && (
+            <Link className="card section alert-strip" to="/alerts">
+              {alertCount === 1 ? t('dash.alertOne') : t('dash.alerts', { n: alertCount })}
+            </Link>
+          )}
           {missing.length > 0 && (
             <div className="card section" role="status">
               <span className="warning-text">{t('dash.ratesMissing', { currency })}</span>

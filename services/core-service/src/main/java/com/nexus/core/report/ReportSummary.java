@@ -14,13 +14,14 @@ import java.util.List;
  * @param expenses           every expense of the period
  * @param losses             real cost of goods written off
  * @param costs              expenses plus losses
- * @param profit             profit of the sales, minus general expenses, minus losses
+ * @param grossProfit        sales minus the cost of the goods, before any other expense
+ * @param profit             net profit: profit of the sales, minus general expenses, minus losses
  * @param marginPercent      profit as a percentage of revenue; null without revenue
  * @param unknownProfitCount sales left out of the profit because an exchange rate is missing
  * @param missingRates       rates still needed: without them the amounts above are incomplete
  */
 public record ReportSummary(String currency, boolean hasActivity, Money boughtFor, Money shipping, Money invested,
-                            Money revenue, Money expenses, Money losses, Money costs, Money profit,
+                            Money revenue, Money expenses, Money losses, Money costs, Money grossProfit, Money profit,
                             BigDecimal marginPercent, int salesCount, int unknownProfitCount,
                             List<MissingRate> missingRates) {
 

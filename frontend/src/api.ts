@@ -192,7 +192,7 @@ export async function fetchVersion(): Promise<string> {
 }
 
 /** The owner's choices for the whole business. `currency` is null until one has been chosen. */
-export type BusinessSettings = { currency: string | null; lowStockLimit: number; paymentReminderDays: number; slowStockDays: number }
+export type BusinessSettings = { currency: string | null; lowStockLimit: number; paymentReminderDays: number; slowStockDays: number; warrantyAlertDays: number }
 
 export function fetchBusinessSettings(): Promise<BusinessSettings> {
   return request<BusinessSettings>('/api/v1/settings')
@@ -866,6 +866,26 @@ export type SlowStock = {
 
 export function fetchSlowStock(currency: string): Promise<SlowStock> {
   return request<SlowStock>(`/api/v1/reports/slow-stock?${new URLSearchParams({ currency })}`)
+}
+
+export type AlertBalance = { reference: string; counterparty: string | null; date: string; daysOpen: number; balance: Money; converted: Money | null }
+
+/** What needs attention today, using the limits from the business settings. */
+export type Alerts = {
+  currency: string
+  lowStockLimit: number
+  paymentReminderDays: number
+  warrantyAlertDays: number
+  total: number
+  lowStock: { productId: number; sku: string; name: string | null; inStock: number; onTheWay: number }[]
+  overdueToYou: AlertBalance[]
+  overdueYouOwe: AlertBalance[]
+  warrantiesEnding: { saleId: string; customerName: string | null; productId: number; sku: string | null; name: string | null; unitId: string | null; endDate: string; daysLeft: number }[]
+  missingRates: MissingRate[]
+}
+
+export function fetchAlerts(currency: string): Promise<Alerts> {
+  return request<Alerts>(`/api/v1/alerts?${new URLSearchParams({ currency })}`)
 }
 
 export function fetchReportPosition(currency: string): Promise<ReportPosition> {

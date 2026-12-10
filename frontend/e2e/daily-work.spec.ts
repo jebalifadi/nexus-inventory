@@ -154,6 +154,28 @@ test('analytics shows what sold, what earned and the months', async ({ page, req
   await page.screenshot({ path: testInfo.outputPath('analytics-dark.png'), fullPage: true })
 })
 
+test('alerts list low stock, overdue money and warranties about to end', async ({ page, request }, testInfo) => {
+  // Sold 35 days ago with a 40-day warranty: 5 days to go.
+  const soldOn = new Date()
+  soldOn.setDate(soldOn.getDate() - 35)
+  await post(request, '/api/v1/sales', {
+    locationId,
+    saleDate: soldOn.toLocaleDateString('sv'),
+    currency: 'EUR',
+    lines: [{ productId: soldProductId, quantity: 1, unitPrice: '15', warrantyDays: 40 }],
+  })
+
+  await signIn(page)
+  await expect(page.getByRole('link', { name: /things need attention/ })).toBeVisible()
+  await page.getByRole('link', { name: /^Alerts/ }).click()
+  await expect(page.getByRole('heading', { name: /Low stock/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /LOST-1/ })).toBeVisible() // its whole batch was written off
+  await expect(page.getByRole('heading', { name: /Customers who owe you/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Suppliers you owe/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /5 days left/ })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('alerts.png'), fullPage: true })
+})
+
 test('comparing periods shows a change on all four cards', async ({ page }) => {
   await signIn(page)
   await page.locator('.head-tools button').first().click()

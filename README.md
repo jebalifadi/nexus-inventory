@@ -99,9 +99,10 @@ PostgreSQL  (schema managed by Flyway migrations)
 | Database changes only go forward (Flyway) | Every database can be rebuilt from scratch, and an upgrade never edits an old migration. |
 
 **Quality**
-- 103 backend tests against a real PostgreSQL started by Testcontainers
-- A browser test (Playwright) of a working day: login, purchase, sale, payment, write-off, dashboard
-- GitHub Actions runs the backend tests, the frontend lint and build, and the browser test on every
+- 83 backend tests against a real PostgreSQL started by Testcontainers
+- 11 browser tests (Playwright) of a working day: login, purchase, sale, payment, write-off,
+  dashboard and analytics
+- GitHub Actions runs the backend tests, the frontend lint and build, and the browser tests on every
   pull request
 - Every change went through a small pull request; versions are tagged and listed in the
   [changelog](CHANGELOG.md)

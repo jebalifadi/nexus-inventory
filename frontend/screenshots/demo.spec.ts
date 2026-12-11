@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
-// Demo data for the README: a small phone and accessories trader in Tunisia, six months of work.
+// Demo data for the README: a small food and grocery trader in Tunisia, six months of work.
 // Run with scripts/screenshots.sh; it uses a throwaway database, never real data.
 
 const OWNER = { username: 'owner', password: process.env.NEXUS_OWNER_PASSWORD ?? '' }
@@ -28,41 +28,56 @@ type Item = { sku: string; values: Record<string, string>; buy: number; sell: nu
 
 const CATALOG: { name: string; fields: string[]; items: Item[] }[] = [
   {
-    name: 'Phones',
-    fields: ['Brand', 'Model', 'Storage'],
+    name: 'Olive oil & olives',
+    fields: ['Product', 'Size'],
     items: [
-      { sku: 'IP13-128', values: { Brand: 'Apple', Model: 'iPhone 13', Storage: '128 GB' }, buy: 380, sell: 489, warranty: 180 },
-      { sku: 'IP14-128', values: { Brand: 'Apple', Model: 'iPhone 14', Storage: '128 GB' }, buy: 470, sell: 599, warranty: 180 },
-      { sku: 'S22-128', values: { Brand: 'Samsung', Model: 'Galaxy S22', Storage: '128 GB' }, buy: 300, sell: 399, warranty: 180 },
-      { sku: 'A54-128', values: { Brand: 'Samsung', Model: 'Galaxy A54', Storage: '128 GB' }, buy: 210, sell: 289, warranty: 180 },
+      { sku: 'OIL-1L', values: { Product: 'Extra virgin olive oil', Size: '1 L' }, buy: 6.5, sell: 11, warranty: 0 },
+      { sku: 'OIL-5L', values: { Product: 'Extra virgin olive oil', Size: '5 L' }, buy: 28, sell: 45, warranty: 0 },
+      { sku: 'OLV-1KG', values: { Product: 'Green olives', Size: '1 kg' }, buy: 3.2, sell: 6.5, warranty: 0 },
     ],
   },
   {
-    name: 'Accessories',
-    fields: ['Type', 'Variant'],
+    name: 'Coffee & tea',
+    fields: ['Product', 'Size'],
     items: [
-      { sku: 'CAB-C2M', values: { Type: 'USB-C cable', Variant: '2 m' }, buy: 1.8, sell: 7, warranty: 0 },
-      { sku: 'CHG-20W', values: { Type: 'Charger', Variant: '20 W' }, buy: 4.5, sell: 15, warranty: 30 },
-      { sku: 'CASE-IP13', values: { Type: 'Case', Variant: 'iPhone 13' }, buy: 1.2, sell: 9, warranty: 0 },
-      { sku: 'BAND-W44', values: { Type: 'Watch band', Variant: '44 mm' }, buy: 2, sell: 8, warranty: 0 },
+      { sku: 'COF-B1KG', values: { Product: 'Arabica coffee beans', Size: '1 kg' }, buy: 9, sell: 17, warranty: 0 },
+      { sku: 'COF-G250', values: { Product: 'Ground coffee', Size: '250 g' }, buy: 2.6, sell: 5.5, warranty: 0 },
+      { sku: 'TEA-G500', values: { Product: 'Green tea', Size: '500 g' }, buy: 3, sell: 6.5, warranty: 0 },
     ],
   },
   {
-    name: 'Laptops',
-    fields: ['Brand', 'Model'],
-    items: [{ sku: 'T14-G2', values: { Brand: 'Lenovo', Model: 'ThinkPad T14 (refurbished)' }, buy: 420, sell: 590, warranty: 90 }],
+    name: 'Dates & dried fruit',
+    fields: ['Product', 'Size'],
+    items: [
+      { sku: 'DAT-1KG', values: { Product: 'Deglet Nour dates', Size: '1 kg' }, buy: 3.5, sell: 7.5, warranty: 0 },
+      { sku: 'ALM-500', values: { Product: 'Almonds', Size: '500 g' }, buy: 4.2, sell: 8, warranty: 0 },
+      { sku: 'FIG-500', values: { Product: 'Dried figs', Size: '500 g' }, buy: 3, sell: 6.5, warranty: 0 },
+    ],
+  },
+  {
+    name: 'Spices & sauces',
+    fields: ['Product', 'Size'],
+    items: [
+      { sku: 'HAR-380', values: { Product: 'Harissa', Size: '380 g' }, buy: 0.9, sell: 2.5, warranty: 0 },
+      { sku: 'CUM-250', values: { Product: 'Ground cumin', Size: '250 g' }, buy: 1.6, sell: 4, warranty: 0 },
+      { sku: 'SAF-1G', values: { Product: 'Saffron', Size: '1 g' }, buy: 3.5, sell: 9, warranty: 0 },
+    ],
   },
 ]
 
 // What arrives when: [days ago, supplier index, location index, sku, quantity]
+// Suppliers: 0 olive oil mill, 1 date grower, 2 coffee importer, 3 spice trader. Locations: 0 Tunis, 1 Sousse.
 const PURCHASES: [number, number, number, string, number][][] = [
-  [[170, 0, 0, 'IP13-128', 10], [170, 0, 0, 'S22-128', 8], [170, 0, 1, 'IP13-128', 4], [170, 0, 1, 'S22-128', 4]],
-  [[165, 1, 0, 'CAB-C2M', 120], [165, 1, 0, 'CHG-20W', 70], [165, 1, 0, 'CASE-IP13', 90], [165, 1, 1, 'CAB-C2M', 60], [165, 1, 1, 'CHG-20W', 40], [165, 1, 0, 'BAND-W44', 40]],
-  [[150, 2, 0, 'T14-G2', 6]],
-  [[95, 0, 0, 'IP14-128', 8], [95, 0, 0, 'A54-128', 10], [95, 0, 1, 'A54-128', 6], [95, 0, 1, 'IP14-128', 3]],
-  [[60, 0, 0, 'IP13-128', 8], [60, 0, 0, 'S22-128', 6], [60, 0, 1, 'IP13-128', 4]],
-  [[45, 1, 0, 'CAB-C2M', 80], [45, 1, 0, 'CASE-IP13', 60], [45, 1, 1, 'CHG-20W', 40]],
-  [[20, 0, 0, 'IP14-128', 8], [20, 0, 0, 'A54-128', 8], [20, 0, 1, 'IP14-128', 4]],
+  [[170, 0, 0, 'OIL-1L', 40], [170, 0, 0, 'OIL-5L', 45], [170, 0, 0, 'OLV-1KG', 60], [170, 0, 1, 'OIL-1L', 20], [170, 0, 1, 'OIL-5L', 15], [170, 0, 1, 'OLV-1KG', 20]],
+  [[168, 1, 0, 'DAT-1KG', 40], [168, 1, 0, 'FIG-500', 40], [168, 1, 1, 'DAT-1KG', 20], [168, 1, 0, 'ALM-500', 25]],
+  [[165, 2, 0, 'COF-B1KG', 40], [165, 2, 0, 'COF-G250', 80], [165, 2, 0, 'TEA-G500', 30], [165, 2, 1, 'COF-G250', 20]],
+  [[160, 3, 0, 'HAR-380', 100], [160, 3, 0, 'CUM-250', 30], [160, 3, 0, 'SAF-1G', 30], [160, 3, 1, 'HAR-380', 25]],
+  [[100, 0, 0, 'OIL-1L', 40], [100, 0, 0, 'OIL-5L', 45], [100, 0, 0, 'OLV-1KG', 60], [100, 0, 1, 'OIL-1L', 20], [100, 0, 1, 'OIL-5L', 15], [100, 0, 1, 'OLV-1KG', 20]],
+  [[90, 2, 0, 'COF-B1KG', 40], [90, 2, 0, 'COF-G250', 80], [90, 2, 0, 'TEA-G500', 15], [90, 2, 1, 'COF-G250', 20], [90, 2, 1, 'TEA-G500', 15]],
+  [[60, 1, 0, 'DAT-1KG', 50], [60, 1, 1, 'DAT-1KG', 25], [60, 1, 0, 'ALM-500', 25]],
+  [[45, 3, 0, 'HAR-380', 120], [45, 3, 0, 'CUM-250', 15], [45, 3, 1, 'HAR-380', 20], [45, 3, 1, 'CUM-250', 10]],
+  [[30, 2, 0, 'COF-B1KG', 25], [30, 2, 0, 'COF-G250', 70]],
+  [[20, 0, 0, 'OIL-1L', 40], [20, 0, 0, 'OIL-5L', 45], [20, 0, 0, 'OLV-1KG', 60], [20, 0, 1, 'OIL-1L', 25], [20, 0, 1, 'OIL-5L', 15], [20, 0, 1, 'OLV-1KG', 15]],
 ]
 
 /** A fixed pseudo-random sequence, so every run makes the same demo. */
@@ -83,15 +98,16 @@ async function addDemoData(request: APIRequestContext) {
     await call<Created>(request, '/api/v1/locations', { name: 'Sousse shop', country: 'Tunisia' }),
   ]
   const suppliers = [
-    await call<Created>(request, '/api/v1/suppliers', { name: 'Mobile Wholesale GmbH', country: 'Germany' }),
-    await call<Created>(request, '/api/v1/suppliers', { name: 'Shenzhen Accessories Co.', country: 'China' }),
-    await call<Created>(request, '/api/v1/suppliers', { name: 'Refurb Laptops BV', country: 'Netherlands' }),
+    await call<Created>(request, '/api/v1/suppliers', { name: 'Huilerie Zitouna', country: 'Tunisia' }),
+    await call<Created>(request, '/api/v1/suppliers', { name: 'Kebili Dates Co.', country: 'Tunisia' }),
+    await call<Created>(request, '/api/v1/suppliers', { name: 'Hamburg Coffee Import GmbH', country: 'Germany' }),
+    await call<Created>(request, '/api/v1/suppliers', { name: 'Anatolia Spice Traders', country: 'Turkey' }),
   ]
   const customers = [
     await call<Created>(request, '/api/v1/customers', { name: 'Sami Ben Ali', country: 'Tunisia' }),
-    await call<Created>(request, '/api/v1/customers', { name: 'TechStore Sfax', country: 'Tunisia' }),
+    await call<Created>(request, '/api/v1/customers', { name: 'Café El Medina', country: 'Tunisia' }),
     await call<Created>(request, '/api/v1/customers', { name: 'Amira Trabelsi', country: 'Tunisia' }),
-    await call<Created>(request, '/api/v1/customers', { name: 'Yassine Gharbi', country: 'Tunisia' }),
+    await call<Created>(request, '/api/v1/customers', { name: 'Restaurant Dar Yasmine', country: 'Tunisia' }),
   ]
 
   const products = new Map<string, Item & { id: number }>()
@@ -139,19 +155,9 @@ async function addDemoData(request: APIRequestContext) {
   }
 
   const next = random(42)
-  const phones = ['IP13-128', 'IP14-128', 'S22-128', 'A54-128']
-  const extras = ['CAB-C2M', 'CHG-20W', 'CASE-IP13']
-  for (let daysAgo = 162; daysAgo >= 0; daysAgo -= 1) {
-    // Business grows: more sales on more days as the months go by.
-    const chance = 0.35 + (0.4 * (162 - daysAgo)) / 162
-    if (next() > chance) continue
-    const location = next() < 0.65 ? 0 : 1
-    const wanted: [string, number][] = []
-    if (next() < 0.55) wanted.push([phones[Math.floor(next() * phones.length)], 1])
-    if (next() < 0.8) wanted.push([extras[Math.floor(next() * extras.length)], 1 + Math.floor(next() * 3)])
-    if (daysAgo < 140 && next() < 0.06) wanted.push(['T14-G2', 1])
-    const customer = next() < 0.45 ? customers[Math.floor(next() * customers.length)].id : null
-    const unpaid = daysAgo > 15 && daysAgo < 50 && next() < 0.08
+  const staples = ['OIL-1L', 'OIL-5L', 'DAT-1KG', 'COF-G250', 'HAR-380', 'OLV-1KG']
+  const extras = ['COF-B1KG', 'TEA-G500', 'ALM-500', 'CUM-250']
+  const sell = (daysAgo: number, location: number, customer: number | null, wanted: [string, number][], unpaid: boolean) =>
     events.push({
       daysAgo,
       run: async () => {
@@ -159,7 +165,7 @@ async function addDemoData(request: APIRequestContext) {
         if (!lines.length) return
         for (const [sku, quantity] of lines) stock.set(`${location}:${sku}`, stock.get(`${location}:${sku}`)! - quantity)
         const sale = await call<{ id: string; total: Money }>(request, '/api/v1/sales', {
-          customerId: customer,
+          customerId: customer === null ? null : customers[customer].id,
           locationId: locations[location].id,
           saleDate: day(daysAgo),
           currency: 'EUR',
@@ -170,11 +176,29 @@ async function addDemoData(request: APIRequestContext) {
             warrantyDays: products.get(sku)!.warranty,
           })),
         })
-        if (!(unpaid && customer)) {
-          await call(request, `/api/v1/sales/${sale.id}/payments`, { amount: sale.total, paymentDate: day(daysAgo), method: next() < 0.7 ? 'CASH' : 'CARD' })
+        if (!unpaid) {
+          await call(request, `/api/v1/sales/${sale.id}/payments`, { amount: sale.total, paymentDate: day(daysAgo), method: customer === 1 || customer === 3 ? 'BANK_TRANSFER' : next() < 0.7 ? 'CASH' : 'CARD' })
         }
       },
     })
+
+  for (let daysAgo = 158; daysAgo >= 0; daysAgo -= 1) {
+    // Business grows: more sales on more days as the months go by.
+    const chance = 0.4 + (0.45 * (158 - daysAgo)) / 158
+    for (let n = 0; n < 3; n++) {
+      if (next() > chance) continue
+      const location = next() < 0.65 ? 0 : 1
+      const wanted: [string, number][] = [[staples[Math.floor(next() * staples.length)], 1 + Math.floor(next() * 4)]]
+      if (next() < 0.6) wanted.push([extras[Math.floor(next() * extras.length)], 1 + Math.floor(next() * 3)])
+      if (next() < 0.05) wanted.push(['SAF-1G', 1])
+      if (next() < 0.04) wanted.push(['FIG-500', 1 + Math.floor(next() * 2)])
+      const customer = next() < 0.3 ? [0, 2][Math.floor(next() * 2)] : null
+      const unpaid = customer !== null && daysAgo > 15 && daysAgo < 50 && next() < 0.025
+      sell(daysAgo, location, customer, wanted, unpaid)
+    }
+    // Every week the café and the restaurant order in bulk from the Tunis shop.
+    if (daysAgo % 7 === 3) sell(daysAgo, 0, 1, [['COF-B1KG', 3], ['COF-G250', 5]], daysAgo === 31)
+    if (daysAgo % 7 === 5) sell(daysAgo, 0, 3, [['OIL-5L', 2], ['OLV-1KG', 4], ['HAR-380', 8]], daysAgo === 26)
   }
 
   // Running costs every month.
@@ -185,7 +209,7 @@ async function addDemoData(request: APIRequestContext) {
       run: async () => {
         for (const [category, amount, description] of [
           ['PLATFORM_FEES', '29', 'Online shop subscription'],
-          ['PACKAGING', '18', 'Bags and boxes'],
+          ['PACKAGING', '24', 'Bags, jars and labels'],
           ['TRANSPORT', '45', 'Deliveries to Sousse'],
         ] as const) {
           await call(request, '/api/v1/expenses', { category, amount: { amount, currency: 'EUR' }, expenseDate: day(daysAgo), description })
@@ -242,9 +266,10 @@ test('new sale', async ({ page }) => {
   await page.goto('/sales/new')
   await page.getByRole('combobox', { name: 'Sold from' }).selectOption({ label: 'Tunis shop (Tunisia)' })
   await page.getByRole('combobox', { name: 'Customer' }).selectOption({ label: 'Sami Ben Ali' })
-  await page.getByRole('combobox', { name: /^Product/ }).first().selectOption({ index: 1 })
-  await page.getByLabel('Quantity').first().fill('1')
-  await page.getByLabel('Price per piece').first().fill('599')
+  const product = page.getByRole('combobox', { name: /^Product/ }).first()
+  await product.selectOption((await product.locator('option', { hasText: 'OIL-5L' }).getAttribute('value'))!)
+  await page.getByLabel('Quantity').first().fill('2')
+  await page.getByLabel('Price per piece').first().fill('45')
   await page.getByRole('radio', { name: 'Paid in full' }).check()
   await page.screenshot({ path: `${OUT}/new-sale.png` })
 })

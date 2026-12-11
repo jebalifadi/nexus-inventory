@@ -16,8 +16,9 @@ purchase to sale, with its real cost and real profit.
 
 ## The problem it solves
 
-A small trader buys phones and accessories abroad, pays for shipping and customs, and sells from
-two shops, in more than one currency. A spreadsheet shows what came in and what went out, but not
+A small trader buys goods from suppliers at home and abroad (in the screenshots: olive oil, dates,
+coffee and spices), pays for shipping and customs, and sells from two shops and to cafés and
+restaurants, in more than one currency. A spreadsheet shows what came in and what went out, but not
 what each piece really cost or whether a sale made money.
 
 Nexus records every piece from the supplier to the customer. Shipping and other shared costs are
@@ -69,7 +70,7 @@ profit**.
 | ![Inventory grouped by category and location](docs/screenshots/inventory.png) | ![Dashboard in Arabic, mirrored right to left](docs/screenshots/dashboard-ar.png) |
 
 The full analytics page is in [docs/screenshots/analytics.png](docs/screenshots/analytics.png).
-All screenshots come from demo data in a throwaway database (see [Screenshots](#update-the-screenshots)).
+All screenshots show demo data for a food and grocery trader, made in a throwaway database (see [Screenshots](#update-the-screenshots)).
 
 ## How it is built
 

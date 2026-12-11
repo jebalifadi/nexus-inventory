@@ -127,7 +127,7 @@ git --version
 ## Versions and upgrades
 
 The current version is in `VERSION` and shown in Settings. [CHANGELOG.md](CHANGELOG.md) lists what
-changed in each one, and every release has a Git tag such as `v0.3.0`.
+changed in each one, and every release has a Git tag such as `v0.4.0`.
 
 To release: update `VERSION` and `CHANGELOG.md`, merge, then tag `main` and push the tag.
 

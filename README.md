@@ -70,7 +70,8 @@ profit**.
 | ![Inventory grouped by category and location](docs/screenshots/inventory.png) | ![Dashboard in Arabic, mirrored right to left](docs/screenshots/dashboard-ar.png) |
 
 The full analytics page is in [docs/screenshots/analytics.png](docs/screenshots/analytics.png).
-All screenshots show demo data for a food and grocery trader, made in a throwaway database (see [Screenshots](#update-the-screenshots)).
+All screenshots show demo data for a food and grocery trader, made in a throwaway database
+(see [Update the screenshots](#update-the-screenshots)).
 
 ## How it is built
 
@@ -104,8 +105,8 @@ PostgreSQL  (schema managed by Flyway migrations)
   dashboard and analytics
 - GitHub Actions runs the backend tests, the frontend lint and build, and the browser tests on every
   pull request
-- Every change went through a small pull request; versions are tagged and listed in the
-  [changelog](CHANGELOG.md)
+- After the initial setup, every change went through a small pull request; versions are tagged
+  and listed in the [changelog](CHANGELOG.md)
 
 ## Tech stack
 

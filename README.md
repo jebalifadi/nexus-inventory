@@ -1,41 +1,124 @@
 # Nexus
 
+[![CI](https://github.com/jebalifadi/nexus-inventory/actions/workflows/ci.yml/badge.svg)](https://github.com/jebalifadi/nexus-inventory/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/badge/version-0.4.0-6d28d9)](CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 **Inventory management for trading companies.** A company buys goods from suppliers in any
 country, stores them and sells them wherever it decides. Nexus tracks every product from
 purchase to sale, with its real cost and real profit.
 
-> **Status:** Phase 1 (core domain) complete: catalog, stock, purchases, shipping, sales, payments,
-> expenses, exchange rates, warranty, cash, login with roles and audit log. Phase 2 (React frontend)
-> complete: every backend feature has a screen: dashboard, inventory, catalog, purchases, shipments,
-> sales, warranty and returns, expenses, cash book, capital, exchange rates, contacts and admin
-> (users, trash, audit log), in English, German, French and Arabic. See the [roadmap](#roadmap).
+![Nexus analytics page in dark mode](docs/screenshots/analytics-dark.png)
+
+> **Status: finished at v0.4.0 (December 2026).** Phases 0 to 2 are done, and Phase 3 (Insight) is
+> done except data import. The later phases in the [roadmap](#roadmap) are ideas for where Nexus
+> could go next.
+
+## The problem it solves
+
+A small trader buys phones and accessories abroad, pays for shipping and customs, and sells from
+two shops, in more than one currency. A spreadsheet shows what came in and what went out, but not
+what each piece really cost or whether a sale made money.
+
+Nexus records every piece from the supplier to the customer. Shipping and other shared costs are
+added to the cost of the pieces they belong to. Each sale is matched to its real cost, oldest stock
+first. That gives the owner four honest figures for any period: **money invested, revenue, costs and
+profit**.
 
 ## Features
 
+**Stock and catalog**
 - Catalog with owner-defined categories and fields (for example *Phones: Modell, Speicher, Farbe*)
-- Stock tracked as individual **units** (serial numbers) or **lots** (quantities), per warehouse
-- Purchases and sales with lines, partial payments and money owed
-- Real cost per item: FIFO stock costing and shared costs (shipping, customs) split fairly
+- Stock tracked as individual **units** (serial numbers, IMEI) or **lots** (quantities), per location
+- Write-offs: damaged or lost goods count as a loss
+
+**Buying and selling**
+- Purchases and shipments; shipping and customs are split across the pieces they carried
+- Sales with several lines, full or partial payment, and money owed on both sides
+- Warranty claims, returns and refunds
+
+**Money**
+- Several currencies, with the exchange rate frozen on each transaction, so old reports never change
+- Hourly exchange rates from the Central Bank of Tunisia, or entered by hand
+- Expenses, cash book and capital
+
+**Insight**
 - Dashboard: money invested, revenue, costs and profit for any period, compared with the period before
-- Web app in English, Deutsch, Français and العربية (right to left), with light and dark themes
-- Several currencies, with exchange rates frozen on each transaction
-- Warranty claims, returns and refunds; login with roles; append-only audit log (alerts planned)
-- AI chat assistant that answers from live data and drafts entries for the owner to confirm (planned)
+- Analytics: KPIs, a trend by day, week or month, sales by product, category, location, customer and
+  supplier, supplier quality, stock by location and slow-moving stock
+- Alerts for low stock, overdue payments and warranties about to end
+- Each person can show, hide, reorder and resize the cards on a page
+
+**Team and safety**
+- Login with two roles: *owner* (changes everything) and *viewer* (sees everything, changes nothing)
+- Append-only audit log of every change, and a trash to restore deleted records
+- Daily automatic backups, with scripts to restore
+
+**Web app**
+- Light and dark themes
+- English, Deutsch, Français and العربية, with the whole layout mirrored for Arabic (right to left).
+  The menu, dashboard, analytics, alerts and settings are translated; the other screens are still
+  in English.
+
+## Screenshots
+
+| Dashboard | New sale |
+|---|---|
+| ![Dashboard with money invested, revenue, costs and profit](docs/screenshots/dashboard.png) | ![New sale form with real cost and expected profit](docs/screenshots/new-sale.png) |
+| **Inventory** | **Dashboard in Arabic (right to left)** |
+| ![Inventory grouped by category and location](docs/screenshots/inventory.png) | ![Dashboard in Arabic, mirrored right to left](docs/screenshots/dashboard-ar.png) |
+
+The full analytics page is in [docs/screenshots/analytics.png](docs/screenshots/analytics.png).
+All screenshots come from demo data in a throwaway database (see [Screenshots](#update-the-screenshots)).
+
+## How it is built
+
+```
+React web app (Vite, TypeScript)
+        │  REST + JSON, JWT login
+        ▼
+core-service (Spring Boot)  ── one application, split into modules:
+        │   catalog · stock · purchase · shipment · sale · payment · warranty · writeoff
+        │   cash · expense · fx · report · alert · layout · settings · security · audit · trash
+        ▼
+PostgreSQL  (schema managed by Flyway migrations)
+```
+
+**Design decisions and why**
+
+| Decision | Why |
+|---|---|
+| Start as a modular monolith ([ADR-0001](docs/adr/0001-modular-monolith-first.md)) | Prove the business rules first. Modules talk only through public services, so they can become separate services later. |
+| Money is a `BigDecimal` with its currency, never a floating-point number | Floating point loses cents. Every amount is rounded to its currency's decimals. |
+| The exchange rate is stored on each transaction | A report from last month must show the same figures today, whatever the rate is now. |
+| FIFO costing, with shipping and customs added to the pieces | Profit is only true when each sale knows what its pieces really cost. |
+| Units and lots | A phone needs its own IMEI and warranty; a cable is just a quantity. |
+| Reports are computed in the backend | The dashboard, analytics and alerts always show the same figures. |
+| Audit log is append-only; deletes go to the trash | Nobody can quietly change the history, and mistakes can be undone. |
+| Database changes only go forward (Flyway) | Every database can be rebuilt from scratch, and an upgrade never edits an old migration. |
+
+**Quality**
+- 103 backend tests against a real PostgreSQL started by Testcontainers
+- A browser test (Playwright) of a working day: login, purchase, sale, payment, write-off, dashboard
+- GitHub Actions runs the backend tests, the frontend lint and build, and the browser test on every
+  pull request
+- Every change went through a small pull request; versions are tagged and listed in the
+  [changelog](CHANGELOG.md)
 
 ## Tech stack
 
 Java 25 · Spring Boot 4.1 · PostgreSQL 18 · Flyway · Testcontainers · Docker · GitHub Actions ·
-React 19 · TypeScript · Vite (later: Redis, RabbitMQ, Kubernetes, Python/FastAPI with a local AI model)
+React 19 · TypeScript · Vite · Playwright
 
 ## Repository layout
 
 ```
 nexus-inventory/
-├── services/core-service/   Spring Boot backend (inventory, sales, payments)
-├── frontend/                React web app (Vite + TypeScript)
-├── scripts/                 Start, stop, backup and restore for daily use
+├── services/core-service/   Spring Boot backend
+├── frontend/                React web app (Vite + TypeScript) and browser tests
+├── scripts/                 Start, stop, backup, restore and screenshots
 ├── deploy/docker/           Docker Compose for local development
-├── docs/                    Architecture decision records (adr/)
+├── docs/                    Architecture decision records (adr/) and screenshots
 └── .github/workflows/       CI pipeline
 ```
 
@@ -163,18 +246,31 @@ Copy `.env.example` to `.env` to override the local defaults; `scripts/start.sh`
 Schema changes are SQL files in `services/core-service/src/main/resources/db/migration`,
 applied automatically by Flyway at startup. Never edit a migration that already ran; add a new one.
 
+## Update the screenshots
+
+The screenshots are made by a script. It fills a throwaway database with demo data, so your data
+and a running Nexus are never touched:
+
+```bash
+scripts/screenshots.sh            # saves them to docs/screenshots
+scripts/screenshots.sh --headed   # the same, in a visible browser window
+```
+
 ## Roadmap
 
-| Phase | Goal |
-|---|---|
-| 0 · Foundations | Repository, backend skeleton, database, CI |
-| 1 · Core domain | Catalog, units and lots, purchases, sales, payments, FIFO, landed cost |
-| 2 · Frontend ✓ | React app for daily work |
-| **3 · Insight** ← next | Dashboard, analytics, exchange rates, alerts, import |
-| 4 · DevOps | Containers for everything, full CI/CD |
-| 5 · Services | Extract services, events with RabbitMQ, API gateway |
-| 6 · AI | Chat assistant with a local model |
-| 7 · Kubernetes | Deployment, monitoring, load tests |
+| Phase | Goal | Status |
+|---|---|---|
+| 0 · Foundations | Repository, backend skeleton, database, CI | ✅ Done |
+| 1 · Core domain | Catalog, units and lots, purchases, sales, payments, FIFO, landed cost | ✅ Done |
+| 2 · Frontend | React app for daily work | ✅ Done |
+| 3 · Insight | Dashboard, analytics, exchange rates, alerts, import | ✅ Done, except import |
+| 4 · DevOps | Containers for everything, full CI/CD | Next idea |
+| 5 · Services | Extract services, events with RabbitMQ, API gateway | Idea |
+| 6 · AI | Chat assistant with a local model that answers from live data | Idea |
+| 7 · Kubernetes | Deployment, monitoring, load tests | Idea |
+
+Still open from the finished phases: translating the remaining screens, two-step login with an
+authenticator app, and importing data from a spreadsheet.
 
 ## License
 
